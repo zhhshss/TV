@@ -55,12 +55,14 @@ public class PlayerRebuildStateTest {
                 PlaySpec first = PlaySpec.from("pending-first", "file:///pending-first.mp4", Map.of(), MediaMetadata.EMPTY);
                 manager.start(first, 37_000);
                 assertTrue(queue.hasCallbacks(timeout));
+                manager.setRepeatOne(true);
                 manager.pause();
                 assertFalse(queue.hasCallbacks(timeout));
                 Player previous = manager.getPlayer();
                 manager.rebuildAudioPipeline();
                 assertNotSame(previous, manager.getPlayer());
                 assertFalse(manager.getPlayer().getPlayWhenReady());
+                assertTrue(manager.isRepeatOne());
                 assertFalse(queue.hasCallbacks(timeout));
                 manager.play();
                 assertTrue(queue.hasCallbacks(timeout));
@@ -179,6 +181,7 @@ public class PlayerRebuildStateTest {
             awaitReady();
             main(() -> {
                 manager.setSpeed(1.5f);
+                manager.setRepeatOne(true);
                 manager.getPlayer().pause();
                 Player previous = manager.getPlayer();
                 manager.rebuildAudioPipeline();
@@ -232,6 +235,7 @@ public class PlayerRebuildStateTest {
     private void assertPausedSpeed() {
         assertFalse("Rebuilding must not resume paused playback", manager.getPlayer().getPlayWhenReady());
         assertEquals(1.5f, manager.getSpeed(), 0.001f);
+        assertTrue("Rebuilding must preserve single-episode repeat", manager.isRepeatOne());
     }
 
     private void awaitReady() {
