@@ -38,6 +38,7 @@ import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Traffic;
@@ -289,9 +290,8 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void onDecode() {
         if (player().isEmpty()) return;
-        position = player().getPosition();
-        player().toggleDecode();
-        syncJetStreamControl();
+        DecoderSettingDialog.show(this, player());
+        hideControl(false);
     }
 
     private void onTrack(View view) {

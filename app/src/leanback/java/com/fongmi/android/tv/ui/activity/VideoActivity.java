@@ -76,6 +76,7 @@ import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.ui.dialog.ChapterDialog;
 import com.fongmi.android.tv.ui.dialog.ContentDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
@@ -818,7 +819,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     public boolean preloadPlayback(Result result, long position, History history, Episode episode) {
         return player() != null && player().preload(result, position,
-                VodPlaybackMedia.metadata(history, episode));
+                VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -894,7 +895,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         updatePlaybackTitle(episode.getName());
         onSpeedEnd();
         claimLocalPlayback();
-        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
+        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -1252,7 +1253,8 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void applyWindowVideoStyle() {
         if (isFullscreen()) return;
-        mBinding.player.setRender(PlayerSetting.RENDER_TEXTURE);
+        mBinding.player.setRender(getPlaybackEngine() == PlayerSetting.ENGINE_MPV && PlayerSetting.isMpvDirectVideoOutput()
+                ? PlayerSetting.RENDER_SURFACE : PlayerSetting.RENDER_TEXTURE);
         mBinding.video.setForeground(JetStreamVideoDecor.windowForeground(mBinding.video));
         mBinding.video.setBackgroundResource(R.drawable.shape_video_window);
         mBinding.video.setClipToOutline(true);
@@ -1266,7 +1268,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     protected int getPlaybackRender() {
         boolean mpv = service() == null ? PlayerSetting.isMpv() : player().getEngine() == PlayerSetting.ENGINE_MPV;
-        return mpv ? PlayerSetting.RENDER_TEXTURE : super.getPlaybackRender();
+        return mpv && !PlayerSetting.isMpvDirectVideoOutput() ? PlayerSetting.RENDER_TEXTURE : super.getPlaybackRender();
     }
 
     private void restoreWindowVideoFocus() {
@@ -1453,7 +1455,9 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void onDecode() {
         mClock.setCallback(null);
-        PlaybackAction.toggleDecode(player());
+        playbackPanelCommand = "decode";
+        DecoderSettingDialog.show(this, player());
+        hideControl(false);
     }
 
     private void onTrack(View view) {
@@ -1671,7 +1675,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void onJetStreamCommand(String key) {
         switch (key) {
-            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "edition", "chapter", "syncplay" -> playbackPanelCommand = key;
+            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "edition", "chapter", "syncplay", "decode" -> playbackPanelCommand = key;
         }
         switch (key) {
             case "episodes" -> showEpisodeSelection();
