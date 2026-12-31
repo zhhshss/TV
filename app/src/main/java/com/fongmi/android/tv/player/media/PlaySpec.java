@@ -31,6 +31,7 @@ public class PlaySpec {
     private String url;
     private Drm drm;
     private Timeshift timeshift;
+    private int isoEditionIndex = C.INDEX_UNSET;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
         this.key = key;
@@ -82,7 +83,16 @@ public class PlaySpec {
     }
 
     public void setUrl(String url) {
+        if (!java.util.Objects.equals(this.url, url)) isoEditionIndex = C.INDEX_UNSET;
         this.url = url;
+    }
+
+    public int getIsoEditionIndex() {
+        return isoEditionIndex;
+    }
+
+    public void setIsoEditionIndex(int index) {
+        isoEditionIndex = index;
     }
 
     public Uri getUri() {
