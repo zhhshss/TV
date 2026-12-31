@@ -234,7 +234,7 @@ public class Result implements Parcelable {
     }
 
     public String getArtwork() {
-        return TextUtils.isEmpty(artwork) ? "" : artwork;
+        return artwork == null || artwork.isEmpty() ? "" : artwork;
     }
 
     public String getJxFrom() {

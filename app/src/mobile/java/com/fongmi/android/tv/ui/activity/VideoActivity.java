@@ -89,6 +89,7 @@ import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.playback.PlaybackOrientation;
 import com.fongmi.android.tv.playback.PlaybackReset;
@@ -590,7 +591,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     public boolean preloadPlayback(Result result, long position, History history, Episode episode) {
         return player() != null && player().preload(result, position,
-                VodPlaybackMedia.metadata(history, episode));
+                VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -655,7 +656,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     public void startPlayback(Result result, boolean useParse, long startPositionMs, History history, Episode episode) {
         onSpeedEnd();
         claimLocalPlayback();
-        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
+        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -1087,9 +1088,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void onDecode() {
-        mClock.setCallback(null);
-        PlaybackAction.toggleDecode(player());
-        setR1Callback();
+        DecoderSettingDialog.show(this, player());
+        hideControl();
     }
 
     private void onEnding() {
