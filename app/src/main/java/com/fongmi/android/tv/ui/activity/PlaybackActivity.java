@@ -178,6 +178,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected abstract String getPlaybackKey();
 
     protected int getPlaybackRender() {
+        if (getPlaybackEngine() == PlayerSetting.ENGINE_MPV && PlayerSetting.isMpvDirectVideoOutput()) {
+            return PlayerSetting.RENDER_SURFACE;
+        }
         return PlayerSetting.getRender();
     }
 
@@ -322,6 +325,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void onPlaybackPositionDiscontinuity() {
+    }
+
+    protected boolean onHttpError() {
+        return false;
     }
 
     protected void onError(String msg) {
@@ -628,7 +635,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 if (isNativePlaybackCurrent() && getPlayerView().getPlayer() != null
                         && LiveDanmaku.isLive(player().getSelectedDanmakuUri()))
                     getPlayerView().getDanmakuController().sendNow(item);
-            }, (state, message) -> MpvLogCollector.log("LiveDanmaku", "state=" + state), App::post);
+            }, () -> getPlayerView().setDanmakuSource(null),
+                    (state, message) -> MpvLogCollector.log("LiveDanmaku", "state=" + state), App::post);
             liveDanmaku.setAttached(false);
             liveDanmaku.setEnabled(DanmakuSetting.isShow());
         }
@@ -655,7 +663,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         boolean attached = isNativePlaybackCurrent() && getPlayerView().getPlayer() == player().getPlayer()
                 && (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) || isInPictureInPictureMode());
         if (liveDanmaku != null) liveDanmaku.setDataSource(realtime ? uri : null, attached);
-        getPlayerView().setDanmakuSource(realtime ? null : uri);
+        if (!realtime || liveDanmaku == null) getPlayerView().setDanmakuSource(realtime ? null : uri);
     }
 
     private void releasePlaybackService() {
@@ -753,6 +761,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public void onMediaOptionsChanged() {
             if (isOwner()) PlaybackActivity.this.onMediaOptionsChanged();
+        }
+
+        @Override
+        public boolean onHttpError() {
+            return isNativePlaybackCurrent() && PlaybackActivity.this.onHttpError();
         }
 
         @Override
