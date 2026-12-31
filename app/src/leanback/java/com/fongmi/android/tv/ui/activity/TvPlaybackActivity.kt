@@ -49,6 +49,13 @@ abstract class TvPlaybackActivity : PlaybackActivity() {
         resetPauseScreensaver()
     }
 
+    // MediaController applies play/pause immediately. The service player can still report
+    // the previous state in the same key event, so read both values from the controller.
+    protected fun isPausedForInfo(): Boolean {
+        val current = controller() ?: return false
+        return current.playbackState == Player.STATE_READY && !current.playWhenReady && isNativePlaybackCurrent
+    }
+
     protected open fun supportsPauseScreensaver() = true
 
     private fun canShowScreensaver() = screen == PlaybackScreen.PAUSED && delayMs > 0 &&
