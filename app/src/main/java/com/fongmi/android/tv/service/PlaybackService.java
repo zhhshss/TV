@@ -590,6 +590,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
+    public boolean onHttpError() {
+        return playerCallbacks.stream().anyMatch(PlayerCallback::onHttpError);
+    }
+
+    @Override
     public void onError(String msg) {
         playerCallbacks.forEach(callback -> callback.onError(msg));
     }
@@ -835,6 +840,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         }
 
         default void onMediaOptionsChanged() {
+        }
+
+        default boolean onHttpError() {
+            return false;
         }
 
         default void onError(String msg) {

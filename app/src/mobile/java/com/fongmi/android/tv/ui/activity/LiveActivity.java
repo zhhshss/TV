@@ -73,6 +73,7 @@ import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.playback.PlaybackOrientation;
 import com.fongmi.android.tv.playback.PlaybackReset;
 import com.fongmi.android.tv.utils.Biometric;
+import com.fongmi.android.tv.utils.EpgLayout;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PiP;
@@ -83,6 +84,7 @@ import com.fongmi.android.tv.utils.Util;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -324,17 +326,6 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
         setWidth(mBinding.channel, width);
     }
 
-    private void setWidth(Epg epg) {
-        int padding = ResUtil.dp2px(48);
-        if (epg.getList().isEmpty()) return;
-        int minWidth = ResUtil.getTextWidth(epg.getList().get(0).getTime(), 12);
-        if (epg.getWidth() == 0) for (EpgData item : epg.getList()) epg.setWidth(Math.max(epg.getWidth(), ResUtil.getTextWidth(item.getTitle(), 14)));
-        int maxWidth = ResUtil.getScreenWidth() / 2;
-        int minContentWidth = Math.min(minWidth + padding, maxWidth);
-        int width = epg.getWidth() == 0 ? 0 : Math.clamp(epg.getWidth() + padding, minContentWidth, maxWidth);
-        setWidth(mBinding.epgData, width);
-    }
-
     private void setWidth(View view, int width) {
         ViewGroup.LayoutParams params = view.getLayoutParams();
         if (params.width == width) return;
@@ -500,8 +491,12 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     }
 
     private void showEpg(Channel item) {
-        if (mChannel == null || mChannel.getData(mViewModel.getZoneId()).getList().isEmpty() || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
-        scrollToPosition(mBinding.epgData, item.getData(mViewModel.getZoneId()).getSelected());
+        if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
+        Epg epg = mChannel.getGuide(getZoneId()).selected();
+        if (epg.getList().isEmpty()) return;
+        setEpg(epg);
+        int position = Math.max(0, epg.getSelected());
+        scrollToPosition(mBinding.epgData, position);
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
@@ -626,7 +621,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     public void onItemClick(Channel item) {
-        if (!item.getData(mViewModel.getZoneId()).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
+        if (item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup) && mEpgDataAdapter.getItemCount() > 0) {
             showEpg(item);
         } else if (mGroup != null) {
             mLive.selectChannel(item.group(mGroup));
@@ -645,7 +640,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     public void onItemClick(EpgData item) {
-        mLive.selectEpg(item, player().getPosition());
+        if (mLive.selectEpg(item, player().getPosition())) hideUI();
     }
 
     private void addKeep(Channel item) {
@@ -663,7 +658,6 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     }
 
     private void setInfo() {
-        mViewModel.getEpg(mChannel);
         mBinding.widget.play.setText("");
         mBinding.widget.name.setMaxEms(48);
         mChannel.loadLogo(mBinding.widget.logo);
@@ -677,18 +671,26 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
         mBinding.widget.line.setVisibility(mChannel.getLineVisible());
         mBinding.control.action.line.setText(mBinding.widget.line.getText());
         mBinding.control.action.line.setVisibility(mBinding.widget.line.getVisibility());
+        mViewModel.getEpg(mChannel);
     }
 
     private void setEpg(Epg epg) {
         if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
-        EpgData data = epg.getEpgData();
-        boolean hasTitle = !data.getTitle().isEmpty();
-        mEpgDataAdapter.addAll(epg.getList());
-        if (hasTitle) mBinding.control.title.setText(getString(R.string.detail_title, mChannel.getShow(), data.getTitle()));
+        EpgData selected = mLive.getGuideSelection(epg.getCurrent());
+        ZoneId zoneId = getZoneId();
+        LocalDate today = LocalDate.now(zoneId);
+        long catchupStart = mChannel.getCatchupStart(today, zoneId);
+        mEpgDataAdapter.setEpg(epg, today, catchupStart, selected);
+        if (!epg.getList().isEmpty()) setWidth(mBinding.epgData, EpgLayout.getWidth(mBinding.epgData, epg, today, catchupStart));
+        setProgramInfo(selected);
+    }
+
+    private void setProgramInfo(@Nullable EpgData data) {
+        boolean hasTitle = data != null && !data.getTitle().isEmpty();
+        mBinding.control.title.setText(hasTitle ? getString(R.string.detail_title, mChannel.getShow(), data.getTitle()) : mChannel.getShow());
         mBinding.widget.name.setMaxEms(hasTitle ? 12 : 48);
-        mBinding.widget.play.setText(data.format());
-        setWidth(epg);
-        setMetadata();
+        mBinding.widget.play.setText(hasTitle ? data.format() : "");
+        if (isNativePlaybackCurrent()) setMetadata();
     }
 
     private void setEpg(boolean success) {
@@ -741,7 +743,6 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     public void requestCatchupUrl(LivePlayRequest request) {
         beginPlaybackRequest();
         mViewModel.getUrl(request.getChannel(), request.getCatchupData(), request.getPosition());
-        hideUI();
     }
 
     @Override
@@ -792,11 +793,11 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     @Override
     public void renderEpgSelection(Channel channel, EpgData data) {
         mEpgDataAdapter.setSelected(data);
+        setProgramInfo(data);
     }
 
     @Override
     public void showCatchupReady(Channel channel, EpgData data) {
-        mBinding.control.title.setText(getString(R.string.detail_title, channel.getShow(), data.getTitle()));
         Notify.show(getString(R.string.play_ready, data.getTitle()));
     }
 
@@ -811,6 +812,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     private void resetAdapter() {
         mBinding.control.action.line.setVisibility(View.GONE);
         mBinding.control.title.setText("");
+        mViewModel.cancelEpg();
         mEpgDataAdapter.clear();
         mChannelAdapter.clear();
         mGroupAdapter.clear();
@@ -859,6 +861,11 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     }
 
     @Override
+    protected boolean onHttpError() {
+        return mLive.refreshAfterError(player().getPosition());
+    }
+
+    @Override
     protected void onError(String msg) {
         mLive.playbackError(msg);
     }
@@ -880,6 +887,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
                 showProgress();
                 break;
             case Player.STATE_READY:
+                mLive.playbackReady();
                 hideProgress();
                 checkControl();
                 player().reset();
