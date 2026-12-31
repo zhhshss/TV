@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mpv_direct_video_output">视频直出</string>
+    <string name="decoder_setting">解码器设置</string>
+    <string name="decoder_reopen">重新打开播放以应用解码器</string>
+</resources>

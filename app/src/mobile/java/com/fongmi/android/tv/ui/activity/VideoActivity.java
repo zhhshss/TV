@@ -590,7 +590,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     public boolean preloadPlayback(Result result, long position, History history, Episode episode) {
         return player() != null && player().preload(result, position,
-                VodPlaybackMedia.metadata(history, episode));
+                VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -655,7 +655,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     public void startPlayback(Result result, boolean useParse, long startPositionMs, History history, Episode episode) {
         onSpeedEnd();
         claimLocalPlayback();
-        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
+        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override

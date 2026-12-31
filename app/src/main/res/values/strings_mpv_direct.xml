@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mpv_direct_video_output">Direct video output</string>
+    <string name="decoder_setting">Decoder settings</string>
+    <string name="decoder_reopen">Reopen playback to apply this decoder</string>
+</resources>

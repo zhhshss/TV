@@ -29,6 +29,9 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.impl.ParseCallback;
+import com.fongmi.android.tv.player.engine.DecoderChoice;
+import com.fongmi.android.tv.player.engine.DecoderMode;
+import com.fongmi.android.tv.player.engine.DecoderOptions;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
@@ -36,6 +39,7 @@ import com.fongmi.android.tv.player.audio.AudioTrackRecovery;
 import com.fongmi.android.tv.player.media.MediaUrlGuard;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.mpv.MpvDecoderOptions;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.player.parse.ParseJob;
 import com.fongmi.android.tv.player.track.TrackUtil;
@@ -302,7 +306,37 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public String getDecodeText() {
-        return ResUtil.getStringArray(R.array.select_decode)[decode];
+        return ResUtil.getString(R.string.decoder_setting);
+    }
+
+    public DecoderChoice getDecoderChoice(@C.TrackType int type) {
+        if (engine == null) return DecoderChoice.AUTO;
+        return getEngine() == PlayerSetting.ENGINE_MPV ? MpvDecoderOptions.choice(type) : DecoderChoice.get(getEngine(), type);
+    }
+
+    public DecoderOptions getDecoderOptions(@C.TrackType int type) {
+        return player == null ? DecoderOptions.EMPTY : DecoderOptions.forPlayer(player, getEngine(), type);
+    }
+
+    public void setDecoderChoice(int expectedEngine, @C.TrackType int type, DecoderChoice choice) {
+        if (engine == null || player == null || expectedEngine != getEngine()) return;
+        if (!getDecoderOptions(type).accepts(choice)) return;
+        PlaybackException error = player.getPlayerError();
+        if (choice.equals(getDecoderChoice(type)) && error == null) return;
+        DecoderChoice.save(expectedEngine, type, choice);
+        if (expectedEngine == PlayerSetting.ENGINE_MPV && !MpvDecoderOptions.hasNativeModes(type)
+                && !choice.getAutomatic() && !(type == C.TRACK_TYPE_VIDEO && choice.getMode() == DecoderMode.FFMPEG)) {
+            Notify.show(R.string.decoder_reopen);
+            return;
+        }
+        if (spec == null || spec.getUrl() == null) return;
+        if (error != null && !DecoderOptions.canRetry(error, type)) return;
+        retry = 0;
+        decode = PlayerEngine.HARD;
+        boolean rebuild = engine.setDecode(decode);
+        callback.onDecodeChanged();
+        if (rebuild) restartCurrent(resumePositionForRestart(false), true);
+        else if (player.getPlaybackState() == Player.STATE_BUFFERING) armPlayTimeout();
     }
 
     public int getEngine() {
@@ -1051,6 +1085,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
         void onMediaOptionsChanged();
 
+        default boolean onHttpError() {
+            return false;
+        }
+
         void onError(String msg);
 
         void onPlayerRebuild(Player newPlayer);
@@ -1135,7 +1173,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                         armPlayTimeout();
                     }
                 }
-                case FATAL -> callback.onError(engine.getErrorMessage(e));
+                case FATAL -> {
+                    if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && callback.onHttpError()) return;
+                    callback.onError(engine.getErrorMessage(e));
+                }
             }
         }
     };
